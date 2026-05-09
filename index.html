@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة الأدمن</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+  
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-analytics-compat.js"></script>
+  
+  <script src="./firebase-config.js"></script>
+  <script src="./firebase-sync.js"></script>
+</head>
+<body class="admin-page">
+  <main class="admin-wrap">
+    <header class="admin-head">
+      <button id="backGame" class="admin-back">رجوع للعبة</button>
+      <div class="admin-title">لوحة إدارة الإيداعات والمستخدمين</div>
+      <button id="enableAlertsBtn" class="admin-btn ok" style="height: 34px;">تفعيل التنبيهات الصوتية 🔔</button>
+    </header>
+
+    <section class="admin-section">
+      <h3>إعدادات استقبال الأموال</h3>
+      <div class="admin-direct-form">
+        <label>رقم فودافون كاش الحالي:</label>
+        <input type="text" id="adminPaymentNumber" placeholder="أدخل الرقم الجديد هنا" />
+        <button class="admin-btn ok" onclick="updatePaymentNumber()">تحديث الرقم</button>
+        <p id="paymentUpdateMessage" class="admin-form-message"></p>
+      </div>
+    </section>
+
+    <section class="admin-stats-grid">
+      <div class="admin-stat-card">
+        <span>طلبات قيد المراجعة</span>
+        <strong id="pendingCount">0</strong>
+      </div>
+      <div class="admin-stat-card">
+        <span>طلبات مكتملة</span>
+        <strong id="approvedCount">0</strong>
+      </div>
+      <div class="admin-stat-card">
+        <span>طلبات مرفوضة</span>
+        <strong id="rejectedCount">0</strong>
+      </div>
+      <div class="admin-stat-card">
+        <span>عدد المستخدمين</span>
+        <strong id="usersCount">0</strong>
+      </div>
+      <div class="admin-stat-card">
+        <span>المستخدمين النشطين</span>
+        <strong id="activeUsersCount">0</strong>
+      </div>
+    </section>
+
+    <section class="admin-section admin-direct-deposit">
+      <h3>إيداع مباشر عبر ID</h3>
+      <div class="admin-direct-form">
+        <label>ID المستخدم</label>
+        <input id="adminDepositUserId" type="text" placeholder="اكتب ID المستخدم" />
+        <label>المبلغ</label>
+        <input id="adminDepositAmount" type="number" min="1" step="1" placeholder="اكتب المبلغ" />
+        <button id="adminDepositBtn" class="admin-btn ok" type="button">إيداع مباشرة</button>
+        <p id="adminDepositMessage" class="admin-form-message"></p>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h3>الإيداع قيد المراجعة</h3>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>الحالة</th>
+              <th>ID المستخدم</th>
+              <th>اسم المستخدم</th>
+              <th>المبلغ</th>
+              <th>رقم المحول</th>
+              <th>التاريخ</th>
+              <th>الصورة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="pendingBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h3>الإيداع المكتمل</h3>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>الحالة</th>
+              <th>ID المستخدم</th>
+              <th>اسم المستخدم</th>
+              <th>المبلغ</th>
+              <th>رقم المحول</th>
+              <th>تاريخ الطلب</th>
+              <th>الصورة</th>
+            </tr>
+          </thead>
+          <tbody id="approvedBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h3>الإيداع المرفوض</h3>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>الحالة</th>
+              <th>ID المستخدم</th>
+              <th>اسم المستخدم</th>
+              <th>المبلغ</th>
+              <th>رقم المحول</th>
+              <th>تاريخ الطلب</th>
+              <th>الصورة</th>
+            </tr>
+          </thead>
+          <tbody id="rejectedBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h3>سجل عمليات الإيداع والسحب</h3>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>النوع</th>
+              <th>المستخدم</th>
+              <th>المبلغ</th>
+              <th>الحالة</th>
+              <th>التفاصيل</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody id="transactionsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h3>طلبات السحب قيد المراجعة</h3>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>الحالة</th>
+              <th>ID المستخدم</th>
+              <th>اسم المستخدم</th>
+              <th>المبلغ</th>
+              <th>رقم الهاتف</th>
+              <th>التاريخ</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="withdrawPendingBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="admin-section">
+      <h3>👥 إدارة المستخدمين النشطين</h3>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>ID المستخدم</th>
+              <th>اسم المستخدم</th>
+              <th>الرصيد الحالي</th>
+              <th>إجمالي الإيداعات</th>
+              <th>إجمالي السحب المكتمل</th>
+              <th>الحالة</th>
+              <th>حالة الجولة</th>
+              <th>الرهان الحالي</th>
+              <th>نقطة الانهيار</th>
+              <th>تحكم الطائرة</th>
+              <th>آخر نشاط</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- قسم المستخدمين المحظورين -->
+    <section class="admin-section banned-section">
+      <h3 style="background: #3a0a0a; padding: 10px; border-radius: 5px; color: white;">🚫 المستخدمين المحظورين</h3>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>ID المستخدم</th>
+              <th>اسم المستخدم</th>
+              <th>الرصيد الحالي</th>
+              <th>الحالة</th>
+              <th>آخر نشاط</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="bannedUsersBody"></tbody>
+        </table>
+      </div>
+    </section>
+    <!-- نافذة سجل عمليات المستخدم -->
+ </main>
+
+  <!-- نافذة عرض الصور -->
+  <div id="imageViewerModal" class="image-viewer-modal hidden" onclick="closeImageViewer()">
+    <button class="close-btn" onclick="closeImageViewer()">&times;</button>
+    <div class="modal-content">
+      <img id="viewerImage" src="" alt="Deposit Screenshot" onclick="event.stopPropagation()" />
+      <div class="actions-bar" onclick="event.stopPropagation()">
+        <button class="download-btn" id="downloadImageBtn">تحميل الصورة</button>
+        <button class="download-btn" style="background: #7f8c8d;" onclick="closeImageViewer()">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="userHistoryModal" class="admin-modal hidden">
+      <div class="admin-modal-content">
+        <header class="admin-modal-header">
+          <h3 id="historyModalTitle">سجل عمليات المستخدم</h3>
+          <button class="admin-modal-close" onclick="closeHistoryModal()">×</button>
+        </header>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>النوع</th>
+                <th>المبلغ</th>
+                <th>الحالة</th>
+                <th>التفاصيل</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody id="userHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_DEPOSITS = "melcrash_deposit_requests";
+    const STORAGE_WITHDRAWALS = "melcrash_withdrawal_requests";
+    const STORAGE_BALANCES = "melcrash_user_balances";
+    const STORAGE_ADMIN_DEPOSITS = "melcrash_admin_direct_deposits";
+    const STORAGE_NOTIFICATIONS = "melcrash_user_notifications";
+    const STORAGE_USERS = "melcrash_users";
+    const STORAGE_ACTIVITY = "melcrash_user_activity";
+    const STORAGE_GAME_HISTORY = "melcrash_game_history";
+    const STORAGE_TRANSACTIONS = "melcrash_transactions";
+    const ACTIVE_WINDOW_MIN = 15;
+
+    const backBtn = document.getElementById("backGame");
+    const pendingBody = document.getElementById("pendingBody");
+    const approvedBody = document.getElementById("approvedBody");
+    const rejectedBody = document.getElementById("rejectedBody");
+    const withdrawPendingBody = document.getElementById("withdrawPendingBody");
+    const transactionsBody = document.getElementById("transactionsBody");
+    const usersBody = document.getElementById("usersBody");
+
+    const pendingCountEl = document.getElementById("pendingCount");
+    const approvedCountEl = document.getElementById("approvedCount");
+    const rejectedCountEl = document.getElementById("rejectedCount");
+    const usersCountEl = document.getElementById("usersCount");
+    const activeUsersCountEl = document.getElementById("activeUsersCount");
+
+    const adminDepositUserIdInput = document.getElementById("adminDepositUserId");
+    const adminDepositAmountInput = document.getElementById("adminDepositAmount");
+    const adminDepositBtn = document.getElementById("adminDepositBtn");
+    const adminDepositMessage = document.getElementById("adminDepositMessage");
+
+    const paymentUpdateMessage = document.getElementById("paymentUpdateMessage");
+    const adminPaymentNumberInput = document.getElementById("adminPaymentNumber");
+
+    // نظام التنبيه الصوتي
+    const alertSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'); // صوت تنبيه احترافي
+    let alertsEnabled = false;
+
+    document.getElementById("enableAlertsBtn").addEventListener("click", function() {
+      alertsEnabled = true;
+      this.textContent = "التنبيهات مفعلة ✅";
+      this.classList.replace("ok", "secondary");
+      this.disabled = true;
+      // تشغيل تجريبي للصوت للتأكد من تفعيل الإذن في المتصفح
+      alertSound.play().catch(e => console.log("Audio play failed:", e));
+      
+      // طلب إذن الإشعارات إذا لم يكن ممنوحاً
+      if ("Notification" in window && Notification.permission !== "granted") {
+        Notification.requestPermission();
+      }
+    });
+
+    function playAlert() {
+      if (alertsEnabled) {
+        alertSound.play().catch(e => console.log("Alert sound failed:", e));
+      }
+    }
+
+    function updatePaymentNumber() {
+      const newNum = adminPaymentNumberInput.value.trim();
+      if (!newNum) {
+        paymentUpdateMessage.textContent = "يرجى إدخال رقم صحيح";
+        paymentUpdateMessage.style.color = "#ffb6bd";
+        return;
+      }
+      
+      // حفظ الرقم في Firebase
+      if (typeof db !== 'undefined' && db) {
+        db.ref('settings/paymentNumber').set(newNum)
+          .then(() => {
+            paymentUpdateMessage.textContent = "تم تحديث رقم الاستقبال بنجاح";
+            paymentUpdateMessage.style.color = "#8dffa7";
+            localStorage.setItem('melcrash_payment_number', newNum);
+          })
+          .catch(e => {
+            paymentUpdateMessage.textContent = "فشل التحديث: " + e.message;
+            paymentUpdateMessage.style.color = "#ffb6bd";
+          });
+      }
+    }
+
+    // جلب الرقم الحالي عند فتح الصفحة
+    function loadPaymentSettings() {
+      if (typeof db !== 'undefined' && db) {
+        db.ref('settings/paymentNumber').once('value', (snap) => {
+          const num = snap.val();
+          if (num) {
+            adminPaymentNumberInput.value = num;
+            localStorage.setItem('melcrash_payment_number', num);
+          }
+        });
+      }
+    }
+
+    function loadJson(key, fallback) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+        return parsed;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function loadDepositRequests() {
+      const parsed = loadJson(STORAGE_DEPOSITS, []);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+
+    function saveDepositRequests(list) {
+      localStorage.setItem(STORAGE_DEPOSITS, JSON.stringify(list));
+    }
+
+    function loadWithdrawRequests() {
+      const parsed = loadJson(STORAGE_WITHDRAWALS, []);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+
+    function saveWithdrawRequests(list) {
+      localStorage.setItem(STORAGE_WITHDRAWALS, JSON.stringify(list));
+    }
+
+    function loadBalances() {
+      const parsed = loadJson(STORAGE_BALANCES, {});
+      return parsed && typeof parsed === "object" ? parsed : {};
+    }
+
+    function saveBalances(map) {
+      localStorage.setItem(STORAGE_BALANCES, JSON.stringify(map));
+    }
+
+    function loadAdminDeposits() {
+      const parsed = loadJson(STORAGE_ADMIN_DEPOSITS, []);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+
+    function saveAdminDeposits(list) {
+      localStorage.setItem(STORAGE_ADMIN_DEPOSITS, JSON.stringify(list));
+    }
+
+    function loadGameHistory() {
+      const parsed = loadJson(STORAGE_GAME_HISTORY, {});
+      return parsed && typeof parsed === "object" ? parsed : {};
+    }
+
+    function getUserById(userId) {
+      const users = loadUsers();
+      const lookup = String(userId || "").trim().toLowerCase();
+      if (!lookup) return null;
+      return users.find((user) => {
+        const id = String(user.userId || "").trim().toLowerCase();
+        const username = String(user.username || "").trim().toLowerCase();
+        return id === lookup
+          || username === lookup
+          || id === `u${lookup}`
+          || (lookup.startsWith("u") && id === lookup);
+      }) || null;
+    }
+
+    function saveUsers(list) {
+      localStorage.setItem(STORAGE_USERS, JSON.stringify(list));
+    }
+
+    function saveActivity(map) {
+      localStorage.setItem(STORAGE_ACTIVITY, JSON.stringify(map));
+    }
+
+    function loadTransactions() {
+      const parsed = loadJson(STORAGE_TRANSACTIONS, []);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+
+    function saveTransactions(list) {
+      localStorage.setItem(STORAGE_TRANSACTIONS, JSON.stringify(list));
+    }
+
+    function addTransaction(username, type, amount, status, details = "", id = null) {
+      const list = loadTransactions();
+      const txId = id || `TX${Date.now()}`;
+      const existingIndex = list.findIndex(tx => tx.id === txId);
+
+      const newTx = {
+        id: txId,
+        username,
+        type,
+        amount: Number(amount.toFixed(2)),
+        status,
+        details,
+        createdAt: existingIndex >= 0 ? list[existingIndex].createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      if (existingIndex >= 0) {
+        list[existingIndex] = newTx;
+      } else {
+        list.unshift(newTx);
+      }
+      
+      if (list.length > 200) list.splice(200);
+      saveTransactions(list);
+
+      if (typeof syncTransaction === 'function') {
+        syncTransaction(newTx);
+      }
+    }
+
+    function loadUsers() {
+      const parsed = loadJson(STORAGE_USERS, []);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+
+    function loadActivity() {
+      const parsed = loadJson(STORAGE_ACTIVITY, {});
+      return parsed && typeof parsed === "object" ? parsed : {};
+    }
+
+    function loadNotifications() {
+      const parsed = loadJson(STORAGE_NOTIFICATIONS, []);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+
+    function saveNotifications(list) {
+      localStorage.setItem(STORAGE_NOTIFICATIONS, JSON.stringify(list));
+    }
+
+    function pushUserNotification(username, text) {
+      const list = loadNotifications();
+      const notification = {
+        id: `N${Date.now()}`,
+        username,
+        text,
+        read: false,
+        createdAt: new Date().toISOString(),
+      };
+      list.unshift(notification);
+      saveNotifications(list);
+
+      // مزامنة الإشعار مع السحاب لكي يراه المستخدم
+      if (typeof db !== 'undefined' && db) {
+        db.ref(`notifications/${username}/${notification.id}`).set(notification);
+      }
+    }
+
+    function adminDepositById() {
+      const userId = (adminDepositUserIdInput.value || "").trim();
+      const amount = Number(adminDepositAmountInput.value);
+
+      if (!userId) {
+        adminDepositMessage.textContent = "اكتب ID المستخدم";
+        adminDepositMessage.style.color = "#ffb6bd";
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        adminDepositMessage.textContent = "اكتب مبلغ صالح";
+        adminDepositMessage.style.color = "#ffb6bd";
+        return;
+      }
+
+      const user = getUserById(userId);
+      if (!user) {
+        adminDepositMessage.textContent = "لم يتم العثور على مستخدم بهذا الـ ID";
+        adminDepositMessage.style.color = "#ffb6bd";
+        return;
+      }
+
+      const balances = loadBalances();
+      const current = Number(balances[user.username]) || 0;
+      const newBalance = Number((current + amount).toFixed(2));
+      balances[user.username] = newBalance;
+      saveBalances(balances);
+
+      // مزامنة مع السحاب
+      if (typeof syncUserBalance === 'function') {
+        syncUserBalance(user.username, newBalance);
+      } else if (typeof db !== 'undefined' && db) {
+        db.ref(`users/${user.username}`).update({
+          balance: newBalance,
+          lastAt: new Date().toISOString()
+        });
+      }
+
+      // إضافة لسجل العمليات
+      addTransaction(user.username, 'deposit', amount, 'approved', `إيداع مباشر من الأدمن عبر ID`);
+
+      const adminDeposits = loadAdminDeposits();
+      adminDeposits.unshift({
+        id: `AD${Date.now()}`,
+        username: user.username,
+        amount: Number(amount.toFixed(2)),
+        createdAt: new Date().toISOString(),
+      });
+      saveAdminDeposits(adminDeposits);
+
+      pushUserNotification(user.username, `تمت إضافة ${amount.toFixed(2)} ج.م إلى حسابك عبر الأدمن`);
+
+      adminDepositMessage.textContent = `تم إيداع ${amount.toFixed(2)} ج.م لحساب ${user.username}`;
+      adminDepositMessage.style.color = "#8dffa7";
+      adminDepositUserIdInput.value = "";
+      adminDepositAmountInput.value = "";
+      renderUsersSection();
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "-";
+      return d.toLocaleString("ar-EG");
+    }
+
+    function isActive(lastAtIso) {
+      if (!lastAtIso) return false;
+      const t = new Date(lastAtIso).getTime();
+      if (!Number.isFinite(t)) return false;
+      const now = Date.now();
+      // اللاعب يعتبر نشط إذا أرسل إشارة خلال آخر دقيقتين
+      return (now - t) <= 2 * 60 * 1000;
+    }
+
+    function statusBadge(status) {
+      const badgeClass = status === "approved" ? "approved" : status === "rejected" ? "rejected" : "pending";
+      const badgeText = status === "approved" ? "مكتمل" : status === "rejected" ? "مرفوض" : "قيد المراجعة";
+      return `<span class="admin-badge ${badgeClass}">${badgeText}</span>`;
+    }
+
+    function renderRequestsSection(targetBody, rowsHtml, colspan) {
+      targetBody.innerHTML = "";
+      if (!rowsHtml.length) {
+        targetBody.innerHTML = `<tr><td colspan="${colspan}" style="text-align:center;color:#b8c6f8;">لا توجد بيانات</td></tr>`;
+        return;
+      }
+      targetBody.innerHTML = rowsHtml.join("");
+    }
+
+    function buildDepositRow(req, includeActions) {
+      const shot = req.imageData
+        ? `<img class="admin-shot" src="${req.imageData}" alt="shot" onclick="openImageViewer('${req.imageData}')" style="cursor: pointer;" />`
+        : "-";
+      const baseCells = `
+        <td>${statusBadge(req.status)}</td>
+        <td>${req.userId || "-"}</td>
+        <td>${req.username || "-"}</td>
+        <td>${Number(req.amount || 0).toFixed(2)} ج.م</td>
+        <td>${req.senderNumber || "-"}</td>
+        <td>${formatDate(req.createdAt)}</td>
+        <td>${shot}</td>
+      `;
+      if (!includeActions) return `<tr>${baseCells}</tr>`;
+      return `<tr>${baseCells}<td>
+        <div class="admin-actions">
+          <button class="admin-btn ok" data-action="approve" data-id="${req.id}">قبول</button>
+          <button class="admin-btn del" data-action="reject" data-id="${req.id}">رفض</button>
+        </div>
+      </td></tr>`;
+    }
+
+    function buildWithdrawRow(req, includeActions) {
+      const baseCells = `
+        <td>${statusBadge(req.status)}</td>
+        <td>${req.userId || "-"}</td>
+        <td>${req.username || "-"}</td>
+        <td>${Number(req.amount || 0).toFixed(2)} ج.م</td>
+        <td>${req.phoneNumber || "-"}</td>
+        <td>${formatDate(req.createdAt)}</td>
+      `;
+      if (!includeActions) return `<tr>${baseCells}</tr>`;
+      return `<tr>${baseCells}<td>
+        <div class="admin-actions">
+          <button class="admin-btn ok" data-action="approve-withdraw" data-id="${req.id}">قبول</button>
+          <button class="admin-btn del" data-action="reject-withdraw" data-id="${req.id}">رفض</button>
+        </div>
+      </td></tr>`;
+    }
+
+    function approveDeposit(request) {
+      if (request.status === "approved") return;
+      request.status = "approved";
+      
+      const balances = loadBalances();
+      const amount = Number(request.amount || 0);
+      const current = Number(balances[request.username]) || 0;
+      const newBalance = Number((current + amount).toFixed(2));
+      
+      // تحديث الرصيد محلياً للأدمن
+      balances[request.username] = newBalance;
+      saveBalances(balances);
+      
+      pushUserNotification(request.username, `تمت الموافقة على الإيداع: ${amount.toFixed(2)} ج.م`);
+
+      // تحديث السجل باستخدام نفس الـ ID إذا وجد
+      addTransaction(request.username, 'deposit', amount, 'approved', `تم قبول الإيداع بواسطة الأدمن`, request.transactionId);
+
+      // مزامنة الرصيد مع السحاب فوراً ليظهر للاعب
+      if (typeof db !== 'undefined' && db) {
+        db.ref(`users/${request.username}`).update({
+          balance: newBalance,
+          lastAt: new Date().toISOString()
+        })
+          .then(() => console.log("Balance synced to cloud for", request.username))
+          .catch(e => console.error("Balance sync error:", e));
+      }
+
+      // مزامنة حالة الطلب مع السحاب
+      if (typeof syncDepositRequest === 'function') syncDepositRequest(request);
+    }
+
+    function rejectDeposit(request) {
+      if (request.status === "rejected") return;
+      request.status = "rejected";
+      const amount = Number(request.amount || 0);
+      pushUserNotification(request.username, "تم رفض طلب الإيداع");
+      
+      // تحديث السجل باستخدام نفس الـ ID إذا وجد
+      addTransaction(request.username, 'deposit', amount, 'rejected', `تم رفض الإيداع بواسطة الأدمن`, request.transactionId);
+
+      // مزامنة مع السحاب
+      if (typeof syncDepositRequest === 'function') syncDepositRequest(request);
+    }
+
+    function approveWithdraw(request) {
+      if (request.status === "approved") return;
+      request.status = "approved";
+      
+      // لا نخصم هنا لأننا خصمنا عند الطلب
+      const amount = Number(request.amount || 0);
+      pushUserNotification(request.username, `تمت الموافقة على السحب: ${amount.toFixed(2)} ج.م`);
+
+      // تحديث السجل باستخدام نفس الـ ID إذا وجد
+      addTransaction(request.username, 'withdraw', amount, 'approved', `تمت الموافقة على السحب`, request.transactionId);
+
+      // مزامنة مع السحاب
+      if (typeof syncWithdrawalRequest === 'function') syncWithdrawalRequest(request);
+    }
+
+    function rejectWithdraw(request) {
+      if (request.status === "rejected") return;
+      request.status = "rejected";
+      
+      // استرجاع المبلغ للمستخدم لأن الطلب رفض
+      const balances = loadBalances();
+      const amount = Number(request.amount || 0);
+      const currentBalance = Number(balances[request.username]) || 0;
+      const newBalance = Number((currentBalance + amount).toFixed(2));
+      
+      // تحديث الرصيد محلياً للأدمن
+      balances[request.username] = newBalance;
+      saveBalances(balances);
+
+      pushUserNotification(request.username, `تم رفض طلب السحب وإعادة ${amount.toFixed(2)} ج.م لرصيدك`);
+
+      // تحديث السجل باستخدام نفس الـ ID إذا وجد
+      addTransaction(request.username, 'withdraw', amount, 'rejected', `تم رفض السحب وإعادة المبلغ لرصيدك`, request.transactionId);
+
+      // مزامنة الرصيد مع السحاب فوراً ليظهر للاعب
+      if (typeof syncUserBalance === 'function') {
+        syncUserBalance(request.username, newBalance);
+      }
+      
+      // تحديث حالة الطلب في السحاب
+      if (typeof syncWithdrawalRequest === 'function') {
+        syncWithdrawalRequest(request);
+      }
+    }
+
+    function getUserDepositBreakdown(username) {
+      const depositRequests = loadDepositRequests();
+      const approvedDeposits = depositRequests.filter((req) => req.username === username && req.status === "approved");
+      const programSum = approvedDeposits.reduce((sum, req) => sum + Number(req.amount || 0), 0);
+      const adminDeposits = loadAdminDeposits().filter((dep) => dep.username === username);
+      const idSum = adminDeposits.reduce((sum, dep) => sum + Number(dep.amount || 0), 0);
+      return {
+        program: Number(programSum.toFixed(2)),
+        directId: Number(idSum.toFixed(2)),
+      };
+    }
+
+    function getUserTotalWithdrawals(username) {
+      const withdrawRequests = loadWithdrawRequests();
+      const approvedWithdrawals = withdrawRequests.filter((req) => req.username === username && req.status === "approved");
+      return Number(approvedWithdrawals.reduce((sum, req) => sum + Number(req.amount || 0), 0).toFixed(2));
+    }
+
+    function renderUsersSection() {
+      const users = loadUsers();
+      const activity = loadActivity();
+      const balances = loadBalances();
+      const bannedUsersBody = document.getElementById('bannedUsersBody');
+      
+      usersBody.innerHTML = "";
+      bannedUsersBody.innerHTML = "";
+
+      if (!users.length) {
+        usersBody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#b8c6f8;">لا يوجد مستخدمون</td></tr>`;
+        usersCountEl.textContent = "0";
+        activeUsersCountEl.textContent = "0";
+        return;
+      }
+
+      let activeCount = 0;
+      users.forEach((user) => {
+        const userActivity = activity[user.username];
+        const active = userActivity && isActive(userActivity.lastAt);
+        if (active && !user.isBanned) activeCount += 1;
+        const statusText = active ? "نشط" : "غير نشط";
+        const statusClass = active ? "approved" : "pending";
+        const lastText = userActivity?.lastAt ? formatDate(userActivity.lastAt) : "-";
+        const balanceValue = Number(balances[user.username] || 0).toFixed(2);
+        const depositsBreakdown = getUserDepositBreakdown(user.username);
+        const totalWithdrawals = getUserTotalWithdrawals(user.username).toFixed(2);
+        
+        const isLimitX2 = user.limitX2 === true;
+        const isLimit150 = user.limit150 === true;
+        const isLimit115 = user.limit115 === true;
+        const isScriptMode = user.scriptMode === true;
+        
+        const countdown = user.currentCountdown !== undefined ? `${Number(user.currentCountdown).toFixed(1)}s` : "-";
+        const currentBet = user.currentBet ? `${user.currentBet} ج.م` : "-";
+        const currentCrash = user.currentCrash ? `${user.currentCrash}x` : "-";
+        const betStatusClass = user.currentBet ? "approved" : "pending";
+
+        const tr = document.createElement("tr");
+
+        if (user.isBanned) {
+          tr.innerHTML = `
+            <td>${user.userId || "-"}</td>
+            <td>${user.username || "-"}</td>
+            <td>${balanceValue} ج.م</td>
+            <td><span class="admin-badge rejected">محظور</span></td>
+            <td>${lastText}</td>
+            <td>
+              <div class="admin-actions">
+                <button class="admin-btn ok" onclick="toggleBan('${user.username}')">فك الحظر</button>
+                <button class="admin-btn del" onclick="deleteUserPermanently('${user.username}')">حذف نهائي</button>
+              </div>
+            </td>
+          `;
+          bannedUsersBody.appendChild(tr);
+        } else {
+          tr.innerHTML = `
+            <td>${user.userId || "-"}</td>
+            <td>${user.username || "-"}</td>
+            <td>${balanceValue} ج.م</td>
+            <td>${(depositsBreakdown.program + depositsBreakdown.directId).toFixed(2)} ج.م</td>
+            <td>${totalWithdrawals} ج.م</td>
+            <td><span class="admin-badge ${statusClass}">${statusText}</span></td>
+            <td style="text-align: center;"><span id="roundState-${user.username}" style="font-weight:bold;">---</span></td>
+            <td><span id="bet-${user.username}" class="admin-badge ${betStatusClass}">${currentBet}</span></td>
+            <td>
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;">
+                <span id="crash-${user.username}" style="font-weight: 800; color: #f4cf49; font-size: 16px;">${currentCrash}</span>
+                <div id="btns-${user.username}" style="display: flex; flex-direction: column; gap: 4px; align-items: center; transition: opacity 0.3s;">
+                  <div style="display: flex; gap: 2px; margin-bottom: 2px;">
+                    <input type="number" id="customCrash-${user.username}" step="0.1" min="1.0" placeholder="قيمة" style="width: 50px; height: 24px; font-size: 11px; text-align: center; border-radius: 4px; border: 1px solid #444; background: #222; color: #fff;" />
+                    <button class="admin-btn ok" onclick="setCustomCrash('${user.username}')" style="padding: 2px 8px; font-size: 11px; min-width: 30px;">تحديد</button>
+                  </div>
+                  <button class="admin-btn del" onclick="quickSetCrash('${user.username}', 1.00)" style="padding: 2px 10px; font-size: 11px; min-width: 80px; background: #ff4444; border: none;">خسارة فورية (1.00)</button>
+                  <div style="display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;">
+                    <button class="admin-btn ok" onclick="quickSetCrash('${user.username}', 1.10)" style="padding: 2px 5px; font-size: 10px; min-width: 35px;">1.10</button>
+                    <button class="admin-btn ok" onclick="quickSetCrash('${user.username}', 1.50)" style="padding: 2px 5px; font-size: 10px; min-width: 35px;">1.50</button>
+                    <button class="admin-btn ok" onclick="quickSetCrash('${user.username}', 2.00)" style="padding: 2px 5px; font-size: 10px; min-width: 35px;">2.00</button>
+                    <button class="admin-btn ok" onclick="quickSetCrash('${user.username}', 10.00)" style="padding: 2px 5px; font-size: 10px; min-width: 35px;">10.00</button>
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="admin-actions">
+                <button class="admin-btn ok" onclick="quickSetCrash('${user.username}', 2.00)" style="background: #27ae60; font-size: 11px;">تحديد 2.0</button>
+                <button class="admin-btn ok" onclick="quickSetCrash('${user.username}', 1.50)" style="background: #2980b9; font-size: 11px;">تحديد 1.50</button>
+                <button class="admin-btn ${isLimit115 ? 'ok' : 'secondary'}" onclick="toggleUserControl('${user.username}', 'limit115', ${!isLimit115})">${isLimit115 ? 'إلغاء 1.15' : 'تحديد 1.15'}</button>
+                <button class="admin-btn ${isLimitX2 ? 'ok' : 'secondary'}" onclick="toggleUserControl('${user.username}', 'limitX2', ${!isLimitX2})">${isLimitX2 ? 'إلغاء ×2' : 'تحديد ×2'}</button>
+                <button class="admin-btn ${isLimit150 ? 'ok' : 'secondary'}" onclick="toggleUserControl('${user.username}', 'limit150', ${!isLimit150})">${isLimit150 ? 'إلغاء 1.50' : 'تحديد 1.50'}</button>
+                <button class="admin-btn ${isScriptMode ? 'ok' : 'secondary'}" onclick="toggleUserControl('${user.username}', 'scriptMode', ${!isScriptMode})">${isScriptMode ? 'إيقاف السكريبت' : 'تشغيل السكريبت'} </button>
+              </div>
+            </td>
+            <td>${lastText}</td>
+            <td>
+              <div class="admin-actions">
+                <button class="admin-btn ok" onclick="viewUserHistory('${user.username}')" style="background: #3498db;">عرض السجل</button>
+                <button class="admin-btn del" onclick="toggleBan('${user.username}')">حظر</button>
+                <button class="admin-btn del" onclick="deleteUserPermanently('${user.username}')">حذف</button>
+              </div>
+            </td>
+          `;
+          usersBody.appendChild(tr);
+        }
+      });
+
+      usersCountEl.textContent = String(users.length);
+      activeUsersCountEl.textContent = String(activeCount);
+    }
+
+    function toggleBan(username) {
+      if (!username) return;
+      const users = loadUsers();
+      const user = users.find(u => u.username === username);
+      if (!user) return;
+
+      const nextStatus = !user.isBanned;
+      const actionText = nextStatus ? "حظر" : "فك حظر";
+
+      if (!confirm(`هل أنت متأكد من ${actionText} المستخدم ${username}؟`)) return;
+
+      if (typeof db !== 'undefined' && db) {
+        db.ref(`users/${username}/isBanned`).set(nextStatus)
+          .then(() => {
+            user.isBanned = nextStatus;
+            saveUsers(users);
+            renderUsersSection();
+            alert(`تم ${actionText} المستخدم ${username} بنجاح.`);
+          })
+          .catch(e => alert(`خطأ في الـ ${actionText}: ` + e.message));
+      } else {
+        user.isBanned = nextStatus;
+        saveUsers(users);
+        renderUsersSection();
+        alert(`تم ${actionText} محلياً (لا يوجد اتصال بقاعدة البيانات).`);
+      }
+    }
+
+    function deleteUserPermanently(username) {
+      if (!confirm(`هل أنت متأكد من حذف المستخدم ${username} نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
+      
+      if (typeof db !== 'undefined' && db) {
+        db.ref(`users/${username}`).remove()
+          .then(() => {
+            const users = loadUsers().filter((u) => u.username !== username);
+            saveUsers(users);
+            const balances = loadBalances();
+            delete balances[username];
+            saveBalances(balances);
+            const activity = loadActivity();
+            delete activity[username];
+            saveActivity(activity);
+            render();
+            alert(`تم حذف المستخدم ${username} نهائياً.`);
+          })
+          .catch(e => alert("خطأ في الحذف: " + e.message));
+      }
+    }
+
+    function toggleUserControl(username, field, value) {
+      if (typeof db === 'undefined' || !db) return;
+      
+      // تحديث السحاب فوراً
+      db.ref(`users/${username}/${field}`).set(value)
+        .then(() => {
+          console.log(`Control ${field} updated for ${username} to ${value}`);
+          // لا نحتاج للتحديث المحلي هنا لأن المستمع (on value) سيقوم بذلك ويعيد الرندرة تلقائياً
+        })
+        .catch(e => alert("خطأ في التحديث: " + e.message));
+    }
+
+    function deleteUser(username) {
+      if (!username) return;
+      deleteUserPermanently(username);
+    }
+
+    function renderTransactions() {
+      // تم استبدال العرض العام بالعرض الخاص لكل مستخدم عبر زر "عرض السجل"
+      transactionsBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#b8c6f8;">يرجى اختيار مستخدم من الأسفل لعرض سجله الخاص</td></tr>`;
+    }
+
+    function viewUserHistory(username) {
+      if (!username) return;
+      const transactions = loadTransactions();
+      const userTx = transactions.filter(tx => tx.username === username);
+      const modal = document.getElementById('userHistoryModal');
+      const body = document.getElementById('userHistoryBody');
+      const title = document.getElementById('historyModalTitle');
+
+      title.textContent = `سجل عمليات: ${username}`;
+      body.innerHTML = "";
+
+      if (!userTx.length) {
+        body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#b8c6f8;">لا توجد عمليات مسجلة لهذا المستخدم</td></tr>`;
+      } else {
+        userTx.forEach(tx => {
+          const typeText = tx.type === 'deposit' ? 'إيداع' : 'سحب';
+          const typeClass = tx.type === 'deposit' ? 'approved' : 'rejected';
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><span class="admin-badge ${typeClass}">${typeText}</span></td>
+            <td>${tx.amount.toFixed(2)} ج.م</td>
+            <td>${statusBadge(tx.status)}</td>
+            <td>${tx.details || "-"}</td>
+            <td>${formatDate(tx.createdAt)}</td>
+          `;
+          body.appendChild(tr);
+        });
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('userHistoryModal').classList.add('hidden');
+    }
+
+    function openImageViewer(src) {
+      const modal = document.getElementById('imageViewerModal');
+      const img = document.getElementById('viewerImage');
+      const downloadBtn = document.getElementById('downloadImageBtn');
+      
+      img.src = src;
+      modal.classList.remove('hidden');
+      
+      downloadBtn.onclick = () => {
+        const link = document.createElement('a');
+        link.href = src;
+        link.download = `deposit_${Date.now()}.png`;
+        link.click();
+      };
+    }
+
+    function closeImageViewer() {
+      document.getElementById('imageViewerModal').classList.add('hidden');
+    }
+
+    let lastRemoteData = {}; // تخزين أحدث البيانات القادمة من Firebase
+
+    // تحديث البيانات من السحاب
+    function startFirebaseSync() {
+      if (typeof db === 'undefined' || !db) return;
+      
+      db.ref('users').on('value', (snapshot) => {
+        const remoteUsers = snapshot.val() || {};
+        lastRemoteData = remoteUsers; // تحديث البيانات الحية
+        const localUsers = loadUsers();
+        let needsReRender = false;
+
+        Object.keys(remoteUsers).forEach(username => {
+          const remoteUser = remoteUsers[username];
+          const localIdx = localUsers.findIndex(u => u.username === username);
+          
+          if (localIdx >= 0) {
+            // التحقق مما إذا كانت الإعدادات قد تغيرت لطلب إعادة الرندرة
+            if (
+              localUsers[localIdx].limitX2 !== (remoteUser.limitX2 || false) ||
+              localUsers[localIdx].limit150 !== (remoteUser.limit150 || false) ||
+              localUsers[localIdx].limit115 !== (remoteUser.limit115 || false) ||
+              localUsers[localIdx].scriptMode !== (remoteUser.scriptMode || false) ||
+              localUsers[localIdx].isBanned !== (remoteUser.isBanned || false)
+            ) {
+              needsReRender = true;
+            }
+
+            // تحديث البيانات الحية في الذاكرة
+            localUsers[localIdx].currentBet = remoteUser.currentBet || null;
+            localUsers[localIdx].currentCrash = remoteUser.currentCrash || null;
+            localUsers[localIdx].currentCountdown = remoteUser.currentCountdown !== undefined ? remoteUser.currentCountdown : null;
+            localUsers[localIdx].roundState = remoteUser.roundState || "waiting";
+            localUsers[localIdx].manualOverride = remoteUser.manualOverride || false;
+            localUsers[localIdx].lastCashout = remoteUser.lastCashout || null;
+            localUsers[localIdx].limitX2 = remoteUser.limitX2 || false;
+            localUsers[localIdx].limit150 = remoteUser.limit150 || false;
+            localUsers[localIdx].limit115 = remoteUser.limit115 || false;
+            localUsers[localIdx].scriptMode = remoteUser.scriptMode || false;
+            localUsers[localIdx].isBanned = remoteUser.isBanned || false;
+
+            // تحديث الأرصدة المحلية للأدمن من السحاب لضمان المزامنة
+            const balances = loadBalances();
+            if (balances[username] !== remoteUser.balance) {
+              balances[username] = remoteUser.balance || 0;
+              saveBalances(balances);
+            }
+
+            // تحديث حالة الجولة في الواجهة
+            const stateEl = document.getElementById(`roundState-${username}`);
+            const btnContainer = document.getElementById(`btns-${username}`);
+            
+            if (stateEl) {
+              const rState = remoteUser.roundState;
+              const countdown = Number(remoteUser.currentCountdown);
+              
+              if (rState === "waiting" || rState === "crashed" || rState === "running") {
+                if (rState === "waiting") {
+                  stateEl.textContent = `انتظار (${!isNaN(countdown) && countdown > 0 ? countdown.toFixed(1) : '0.0'}s)`;
+                  stateEl.style.color = "#00ff00"; // أخضر واضح للعد التنازلي
+                  stateEl.style.fontWeight = "800";
+                  stateEl.style.background = "rgba(0, 255, 0, 0.1)"; // خلفية خضراء خفيفة للتحديد
+                  stateEl.style.padding = "2px 6px";
+                  stateEl.style.borderRadius = "4px";
+                } else if (rState === "running") {
+                  stateEl.textContent = "جارية 🚀";
+                  stateEl.style.color = "#00ff00";
+                  stateEl.style.background = "none";
+                  stateEl.style.padding = "0";
+                } else {
+                  stateEl.textContent = "انهارت 💥";
+                  stateEl.style.color = "#ff4444";
+                  stateEl.style.background = "none";
+                  stateEl.style.padding = "0";
+                }
+                // تمكين الأزرار أثناء العد التنازلي أو الانهيار أو الطيران
+                if (btnContainer) btnContainer.style.opacity = "1";
+              } else {
+                // تعطيل الأزرار فقط عند السحب
+                if (btnContainer) btnContainer.style.opacity = "0.3";
+                
+                if (rState === "cashed_out") {
+                  stateEl.textContent = `سحب (${remoteUser.lastCashout || '---'}x) ✅`;
+                  stateEl.style.color = "#00ffff";
+                } else {
+                  stateEl.textContent = "---";
+                  stateEl.style.color = "#999";
+                }
+              }
+            } else {
+              needsReRender = true;
+            }
+
+            // تحديث قيمة الرهان
+            const betEl = document.getElementById(`bet-${username}`);
+            if (betEl) {
+              betEl.textContent = remoteUser.currentBet ? remoteUser.currentBet + " ج.م" : "---";
+            }
+
+            // تحديث نقطة الانهيار القادمة
+            const crashEl = document.getElementById(`crash-${username}`);
+            if (crashEl) {
+              crashEl.textContent = remoteUser.currentCrash ? remoteUser.currentCrash + "x" : "---";
+              
+              const isWaiting = remoteUser.roundState === "waiting";
+              const isOverride = remoteUser.manualOverride === true;
+
+              if (isWaiting && isOverride) {
+                crashEl.style.color = "#00ff00"; // أخضر أثناء العد التنازلي عند التحديد
+                crashEl.style.fontWeight = "bold";
+                crashEl.style.textShadow = "0 0 8px rgba(0, 255, 0, 0.6)";
+              } else {
+                crashEl.style.color = "#f4cf49"; // اللون الأصلي (الأصفر)
+                crashEl.style.fontWeight = "normal";
+                crashEl.style.textShadow = "none";
+              }
+            }
+          } else {
+            // إذا كان المستخدم جديداً وغير موجود محلياً، أضفه للمصفوفة المحلية
+            localUsers.push({
+              username: username,
+              userId: remoteUser.userId || `U${Date.now()}`,
+              isBanned: remoteUser.isBanned || false,
+              currentBet: remoteUser.currentBet || null,
+              currentCrash: remoteUser.currentCrash || null,
+              currentCountdown: remoteUser.currentCountdown || null,
+              roundState: remoteUser.roundState || "waiting"
+            });
+            needsReRender = true;
+          }
+        });
+        
+        saveUsers(localUsers);
+        if (needsReRender) renderUsersSection();
+      });
+    }
+
+    function setRandomRange(username, min, max) {
+      if (!username) return;
+      const randomVal = (Math.random() * (max - min) + min).toFixed(2);
+      quickSetCrash(username, parseFloat(randomVal));
+    }
+
+    function setCustomCrash(username) {
+      const input = document.getElementById(`customCrash-${username}`);
+      if (!input) return;
+      const val = parseFloat(input.value);
+      if (isNaN(val) || val < 1.0) {
+        alert("يرجى إدخال قيمة صحيحة (1.00 أو أكثر)");
+        return;
+      }
+      quickSetCrash(username, val);
+      input.value = "";
+    }
+
+    // استبدال ضبط الانهيار اليدوي بأزرار سريعة
+    function quickSetCrash(username, val) {
+      if (!username || !val) return;
+      
+      // جلب البيانات الحية مباشرة للتحقق من الحالة
+      const remoteUser = lastRemoteData[username];
+      
+      // السماح بالتعديل في أي وقت ما عدا وقت السحب (cashed_out) لضمان الاستقرار
+      if (remoteUser && remoteUser.roundState === "cashed_out") {
+        console.warn(`Attempted to set crash for ${username} during cashed_out state.`);
+        return; 
+      }
+      
+      if (typeof db !== 'undefined' && db) {
+        db.ref(`users/${username}`).update({
+          currentCrash: val,
+          manualOverride: true
+        })
+        .then(() => {
+          console.log(`Set crash for ${username} to ${val}`);
+          // تحديث الواجهة فوراً
+          const crashEl = document.getElementById(`crash-${username}`);
+          if (crashEl) {
+            crashEl.textContent = val + "x";
+            crashEl.style.color = "#00ff00";
+            crashEl.style.fontWeight = "bold";
+          }
+        })
+        .catch(e => alert("خطأ في التحديث: " + e.message));
+      }
+    }
+
+    function render() {
+      const depositRequests = loadDepositRequests();
+      const pending = depositRequests.filter((req) => req.status !== "approved" && req.status !== "rejected");
+      const approved = depositRequests.filter((req) => req.status === "approved");
+      const rejected = depositRequests.filter((req) => req.status === "rejected");
+
+      const withdrawRequests = loadWithdrawRequests();
+      const pendingWithdrawals = withdrawRequests.filter((req) => req.status === "pending");
+
+      pendingCountEl.textContent = String(pending.length);
+      approvedCountEl.textContent = String(approved.length);
+      rejectedCountEl.textContent = String(rejected.length);
+
+      renderRequestsSection(pendingBody, pending.map((req) => buildDepositRow(req, true)), 8);
+      renderRequestsSection(approvedBody, approved.map((req) => buildDepositRow(req, false)), 7);
+      renderRequestsSection(rejectedBody, rejected.map((req) => buildDepositRow(req, false)), 7);
+      renderRequestsSection(withdrawPendingBody, pendingWithdrawals.map((req) => buildWithdrawRow(req, true)), 7);
+      renderTransactions();
+      renderUsersSection();
+    }
+
+    pendingBody.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const depositRequests = loadDepositRequests();
+      const requestId = btn.dataset.id;
+      const request = depositRequests.find((req) => req.id === requestId);
+      if (!request) return;
+      if (btn.dataset.action === "approve") approveDeposit(request);
+      if (btn.dataset.action === "reject") rejectDeposit(request);
+      saveDepositRequests(depositRequests);
+      render();
+    });
+
+    withdrawPendingBody.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const withdrawRequests = loadWithdrawRequests();
+      const requestId = btn.dataset.id;
+      const request = withdrawRequests.find((req) => req.id === requestId);
+      if (!request) return;
+      if (btn.dataset.action === "approve-withdraw") approveWithdraw(request);
+      if (btn.dataset.action === "reject-withdraw") rejectWithdraw(request);
+      saveWithdrawRequests(withdrawRequests);
+      render();
+    });
+
+    usersBody.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action='delete-user']");
+      if (!btn) return;
+      deleteUser(btn.dataset.username);
+    });
+
+    adminDepositBtn.addEventListener("click", adminDepositById);
+
+    backBtn.addEventListener("click", () => {
+      window.location.href = "./index.html";
+    });
+
+    // تهيئة Firebase Sync للأدمن
+    if (typeof initFirebase === 'function') {
+      initFirebase();
+      loadPaymentSettings();
+      // استدعاء المزامنة بعد تهيئة Firebase
+      startFirebaseSync();
+    }
+
+    render();
+  </script>
+</body>
+</html>
